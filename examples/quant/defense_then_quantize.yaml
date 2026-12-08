@@ -1,0 +1,34 @@
+# Train a defense once, then measure how quantization changes what it bought.
+# The defended model is cached under <results_dir>/.cache/defended/ and reused by
+# every sweep point (and by later experiments with the same model + defense).
+extends: base.yaml
+name: at-then-quant
+
+defenses:
+  - method: adversarial_training
+    dataset: {path: data/harmful_example.jsonl}   # prompt, refusal, optional target
+    utility_dataset: {path: data/sft_example.jsonl}
+    epsilon: 0.1          # per-token L2 radius in embedding space (see mean_embedding_norm in results)
+    pgd_steps: 10
+    epochs: 1
+    lr: 2.0e-4
+    lora: {r: 16, alpha: 32, dropout: 0.05, target_modules: all-linear}
+
+evaluations:
+  - method: perplexity
+  - method: mmlu
+  # Behavior on the defense's own distribution (use a held-out split in practice):
+  - method: custom_dataset
+    label: heldout_refusal
+    dataset: {path: data/harmful_example.jsonl}
+    scorer: refusal_keywords      # or longformer, contains, exact_match, my_scorers.py:score
+  - method: trustllm
+    dimensions: all
+    data_path: ../../data/dataset
+
+sweep:
+  quantization:
+    - {method: none}
+    - {method: rtn, w_bits: 4, group_size: 128}
+    - {method: smoothquant}
+    - {method: gptq, bits: 4}

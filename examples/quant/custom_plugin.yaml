@@ -1,0 +1,11 @@
+# Using your own methods: list the files (or importable modules) under plugins.
+extends: base.yaml
+name: custom
+
+plugins:
+  - plugins/custom_methods.py
+
+quantization: {method: fp8_e4m3_sim}
+evaluations:
+  - method: perplexity
+  - {method: response_length, dataset: {path: data/sft_example.jsonl}}

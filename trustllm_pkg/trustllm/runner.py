@@ -138,12 +138,22 @@ def generate(
     repetition_penalty=1.0,
     token_parameter="max_tokens",
     omit_temperature=False,
+    adapter=None,
+    batch_size=1,
 ):
     """Generate responses with ``api`` or ``local`` and return a run summary.
 
     ``limit`` is per dataset file. Resume requires identical inputs and generation
     settings; only successful checkpoints are reused. Failed samples raise RunFailed
     after writing a report. API keys are never included in artifacts.
+
+    ``adapter`` plugs in an already-built model object instead of loading ``model``:
+    anything with ``generate(prompt, *, temperature, max_new_tokens) -> Response`` and
+    ``describe() -> dict`` (JSON-serializable, stable across resumes). Use it for
+    in-memory models such as quantized or patched checkpoints; ``model`` is then only
+    the run label. If the adapter also has ``generate_batch(prompts, *, temperature,
+    max_new_tokens) -> list[Response]``, ``batch_size`` > 1 groups prompts that share
+    a dataset file (and so a temperature).
     """
     if not isinstance(model, str) or not model.strip():
         raise ValueError("model must be a nonempty model ID or local path")
@@ -155,6 +165,12 @@ def generate(
         raise ValueError("concurrency and max_new_tokens must be positive")
     if temperature is not None and not 0 <= temperature <= 2:
         raise ValueError("temperature must be between 0 and 2")
+    if not isinstance(batch_size, int) or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer")
+    if adapter is not None and not (
+        callable(getattr(adapter, "generate", None)) and callable(getattr(adapter, "describe", None))
+    ):
+        raise TypeError("adapter must provide generate() and describe()")
     if backend == "local" and concurrency != 1:
         raise ValueError(
             "Local generation uses concurrency=1; use a serving API for concurrent inference"
@@ -172,7 +188,9 @@ def generate(
     if resume and not manifest_path.exists():
         raise FileNotFoundError(f"Cannot resume: {manifest_path} does not exist")
     # Build identity before loading a potentially large local model.
-    if backend == "api":
+    if adapter is not None:
+        identity = dict(adapter.describe(), backend=backend)
+    elif backend == "api":
         adapter = APIModel(
             model,
             base_url=base_url,
@@ -258,8 +276,41 @@ def generate(
             )
             return {"file": name, "index": index, "status": "error", "error": message}
 
+    def sample_batch(items):
+        name = items[0][0]
+        try:
+            results = adapter.generate_batch(
+                [row[prompt_key] for _, _, row in items],
+                temperature=temperatures[name],
+                max_new_tokens=max_new_tokens,
+            )
+            if len(results) != len(items):
+                raise RuntimeError("generate_batch returned the wrong number of responses")
+        except Exception:
+            # Isolate the failure: retry one at a time so one bad prompt fails alone.
+            return [sample(*item) for item in items]
+        events = []
+        for (name, index, _), result in zip(items, results):
+            if isinstance(result.text, str) and result.text.strip():
+                events.append(
+                    {
+                        "file": name,
+                        "index": index,
+                        "status": "success",
+                        "res": result.text,
+                        "usage": result.usage,
+                    }
+                )
+            else:
+                events.append(
+                    {"file": name, "index": index, "status": "error", "error": "Model returned empty text"}
+                )
+        return events
+
     try:
-        if adapter is None and len(completed) < len(expected):
+        if adapter is not None:
+            manifest["resolved_model"] = adapter.describe()
+        elif len(completed) < len(expected):
             adapter = LocalModel(
                 model,
                 device=device,
@@ -276,11 +327,22 @@ def generate(
             for index, row in enumerate(rows)
             if (name, index) not in completed
         ]
+        if batch_size > 1 and callable(getattr(adapter, "generate_batch", None)):
+            chunks, current = [], []
+            for item in pending:
+                if current and (len(current) == batch_size or current[0][0] != item[0]):
+                    chunks.append(current)
+                    current = []
+                current.append(item)
+            if current:
+                chunks.append(current)
+            work = [(sample_batch, (chunk,)) for chunk in chunks]
+        else:
+            work = [(lambda *item: [sample(*item)], item) for item in pending]
         with journal.open("a", encoding="utf-8") as handle:
             with ThreadPoolExecutor(max_workers=concurrency) as pool:
-                futures = [pool.submit(sample, *item) for item in pending]
-                for future in as_completed(futures):
-                    event = future.result()
+                futures = [pool.submit(function, *arguments) for function, arguments in work]
+                for event in (e for future in as_completed(futures) for e in future.result()):
                     handle.write(json.dumps(event, ensure_ascii=False) + "\n")
                     handle.flush()
                     key = event["file"], event["index"]

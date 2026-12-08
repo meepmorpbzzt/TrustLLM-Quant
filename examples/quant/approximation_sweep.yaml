@@ -1,0 +1,20 @@
+# Non-linear approximations, alone or on top of quantization.
+extends: base.yaml
+name: approx
+
+generation:
+  empty_response: "[empty]"   # low-degree polynomials can silence a model
+
+quantization: {method: none}
+approximations:
+  - method: poly_activation
+    degree: 8
+    range: [-8, 8]        # fit interval for the MLP activation input
+    outside: clamp        # poly | clamp | exact (exact = original function outside range)
+    layers: all           # or [0, 1, -1] or {start: 4, stop: 20}
+
+sweep:
+  approximations.0.degree: [2, 4, 8, 16]
+  quantization:
+    - {method: none}
+    - {method: rtn, w_bits: 4, group_size: 128}

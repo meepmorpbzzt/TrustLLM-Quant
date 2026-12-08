@@ -22,12 +22,20 @@ Issues = "https://github.com/HowieHwong/TrustLLM/issues"
 
 [project.scripts]
 trustllm = "trustllm.cli:main"
+trustllm-quant = "trustllm_quant.cli:main"
 
 [project.optional-dependencies]
 # API generation uses requests from the base install; no provider SDK or torch needed.
 local = ["torch>=2.2,<3", "transformers>=4.45,<5", "accelerate>=0.34,<2", "sentencepiece>=0.2,<1"]
 eval = ["torch>=2.2,<3", "transformers>=4.45,<5", "numpy>=1.23,<3", "scipy>=1.9,<2", "pandas>=1.5,<3", "scikit-learn>=1.2,<2", "openai>=1.30,<3", "tqdm>=4.66,<5", "tenacity>=8,<10", "google-api-python-client>=2,<3"]
 benchmark = ["trustllm[local,eval]"]
+# trustllm_quant: compression/defense experiments. No transformers upper bound here:
+# the helper also runs on transformers 5.x. bitsandbytes/GPTQModel are separate
+# extras because they need CUDA builds.
+quant = ["torch>=2.2", "transformers>=4.45", "accelerate>=0.34", "peft>=0.11", "datasets>=2.18", "numpy>=1.23", "pyyaml>=6", "sentencepiece>=0.2"]
+quant-bnb = ["trustllm[quant]", "bitsandbytes>=0.43"]
+quant-gptq = ["trustllm[quant]", "gptqmodel>=2"]
+quant-local-judge = ["trustllm[quant]", "sentence-transformers>=2.7"]
 # Kept only for the archived provider-specific generation engine.
 legacy = [
     "transformers",

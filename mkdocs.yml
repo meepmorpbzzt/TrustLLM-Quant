@@ -22,6 +22,8 @@ nav:
     - Scoring & results: guides/evaluation.md
     - Datasets & metrics: benchmark.md
     - FAQ & troubleshooting: faq.md
+  - Compression & defenses:
+    - Quantization, approximation & defense experiments: guides/quantization.md
   - Project:
     - Design & validation: design.md
     - Contributing: development.md

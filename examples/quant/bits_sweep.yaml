@@ -1,0 +1,9 @@
+# Grid sweep: every combination of the listed values becomes one run.
+extends: base.yaml
+name: rtn-bits
+
+quantization: {method: rtn, group_size: 128}
+
+sweep:
+  quantization.w_bits: [8, 6, 4, 3, 2]
+  quantization.group_size: [32, 128]

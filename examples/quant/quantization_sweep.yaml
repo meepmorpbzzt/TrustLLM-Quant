@@ -1,0 +1,19 @@
+# One run per quantization method, all on the same model and evaluations.
+#   python -m trustllm_quant run examples/quant/quantization_sweep.yaml
+#   python -m trustllm_quant run examples/quant/quantization_sweep.yaml --run quantization=smoothquant
+#   python -m trustllm_quant summarize results/quant --output results/quant/summary.csv
+extends: base.yaml
+name: quant-sweep
+
+sweep:
+  quantization:
+    - {method: none}                                      # full-precision baseline
+    - {method: rtn, w_bits: 8, group_size: null}           # W8A16 per-channel
+    - {method: rtn, w_bits: 4, group_size: 128}            # W4A16 g128
+    - {method: rtn, w_bits: 3, group_size: 128}
+    - {method: smoothquant, alpha: 0.5}                    # W8A8, simulated
+    - {method: omniquant_lwc, bits: 4, group_size: 128}    # learnable clipping, simulated
+    - {method: llm_int8}                                   # bitsandbytes, CUDA
+    - {method: bitsandbytes, mode: nf4}                    # bitsandbytes, CUDA
+    - {method: gptq, bits: 4, group_size: 128}             # GPTQModel, CUDA; cached after first run
+    - {method: awq, bits: 4, group_size: 128}              # GPTQModel AWQ, CUDA

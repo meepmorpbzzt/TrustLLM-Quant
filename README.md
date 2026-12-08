@@ -145,6 +145,18 @@ The original generation engine is archived under `trustllm.generation.legacy`. G
 
 </details>
 
+## Quantization, approximation & defense experiments (TrustLLM-Quant)
+
+This fork adds `trustllm_quant`. It applies defenses (fine-tuning, adversarial training), quantization (RTN, SmoothQuant, OmniQuant-LWC, LLM.int8/NF4, GPTQ, AWQ, pre-quantized checkpoints) and non-linear approximations (polynomial activations, sparsity) to a Hugging Face model. It then measures TrustLLM's six dimensions next to perplexity, MMLU and your own evaluations, all from one config file:
+
+```bash
+python -m pip install -e "./trustllm_pkg[quant,eval]"
+python -m trustllm_quant run examples/quant/quantization_sweep.yaml
+python -m trustllm_quant summarize results/quant --output results/quant/summary.csv
+```
+
+If your environment already uses transformers 5.x, follow the guide's install note: the `eval` extra pins `transformers<5`. See the [guide](docs/guides/quantization.md) for every method, the config format, and how to plug in your own methods.
+
 ## Research & development
 
 [CI checks](https://github.com/HowieHwong/TrustLLM/actions/workflows/ci.yml) · [Contributing](CONTRIBUTING.md) · [Design references](docs/design.md) · [Changelog](docs/changelog.md) · [Issues](https://github.com/HowieHwong/TrustLLM/issues)

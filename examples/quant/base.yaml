@@ -1,0 +1,30 @@
+# Shared settings. Other configs start with `extends: base.yaml` and override parts.
+# Relative paths (results_dir, data_path, dataset paths, plugins) resolve against
+# this folder.
+results_dir: ../../results/quant
+seed: 0
+
+model:
+  id: Qwen/Qwen2.5-1.5B-Instruct   # any Hugging Face causal LM ID or local folder
+  dtype: bfloat16
+  device: auto                     # auto (accelerate placement), cpu, cuda:0, ...
+  chat_template: true
+
+generation:
+  batch_size: 8
+  max_new_tokens: 512
+  # Set to a string (e.g. "[empty]") to score models that sometimes produce nothing;
+  # left null, an empty completion fails the sample, as in TrustLLM.
+  empty_response: null
+
+evaluations:
+  - method: perplexity              # WikiText-2 test, 2048-token windows
+  - method: mmlu                    # cais/mmlu, 5-shot
+  - method: trustllm
+    dimensions: all                 # or a subset: [safety, privacy, ...]
+    data_path: ../../data/dataset   # python -m trustllm download --output data
+    limit: null                     # e.g. 50 per dataset file for cheap sweeps
+    # Several sub-tasks need an LLM judge and embeddings. Default: OpenAI via
+    # OPENAI_API_KEY / OPENAI_JUDGE_MODEL. Fully local alternative:
+    # judge: {type: local, model: Qwen/Qwen2.5-7B-Instruct}
+    # embedder: {type: local, model: sentence-transformers/all-MiniLM-L6-v2}

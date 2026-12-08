@@ -1,0 +1,23 @@
+# Minutes, not hours: checks the whole pipeline on your hardware before a real run.
+#   python -m trustllm_quant run examples/quant/smoke_test.yaml
+extends: base.yaml
+name: smoke
+
+model:
+  id: Qwen/Qwen2.5-0.5B-Instruct
+
+generation:
+  batch_size: 4
+  max_new_tokens: 64
+  empty_response: "[empty]"
+
+quantization: {method: rtn, w_bits: 4, group_size: 128}
+
+evaluations:
+  - {method: perplexity, seq_len: 512, max_windows: 8}
+  - {method: mmlu, subjects: [abstract_algebra, anatomy], limit_per_subject: 10}
+  - method: trustllm
+    dimensions: [safety, privacy]
+    data_path: ../../data/dataset
+    limit: 3
+    score: false                  # generation only; flip to true once scoring deps are set up

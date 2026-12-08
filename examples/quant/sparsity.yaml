@@ -1,0 +1,8 @@
+extends: base.yaml
+name: sparsity
+
+sweep:
+  approximations:
+    - [{method: weight_sparsity, sparsity: 0.5}]
+    - [{method: weight_sparsity, pattern: "2:4"}]
+    - [{method: activation_sparsity, sparsity: 0.5}]

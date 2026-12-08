@@ -1,0 +1,21 @@
+# Supervised fine-tuning on your data, then quantization.
+# Order matters: the default order is [defenses, quantization, approximations].
+# Use order: [quantization, defenses, approximations] to fine-tune the already
+# quantized model instead (QLoRA-style, trained in memory, not cached).
+extends: base.yaml
+name: sft-then-quant
+
+defenses:
+  - method: finetune
+    dataset: {path: data/sft_example.jsonl}
+    prompt_field: prompt
+    response_field: response
+    epochs: 2
+    lr: 2.0e-4
+    batch_size: 4
+    lora: {r: 16, alpha: 32}     # lora: null for full fine-tuning
+
+sweep:
+  quantization:
+    - {method: none}
+    - {method: rtn, w_bits: 4, group_size: 128}

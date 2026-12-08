@@ -7,6 +7,13 @@ description: Track the TrustLLM 0.4 workflow, documentation updates and historic
 
 Changes to the maintained source repository are listed first. Historical package releases remain below for research reproducibility.
 
+## TrustLLM-Quant helper · December 2026
+
+- New `trustllm_quant` package and `trustllm-quant` command: apply defenses, quantization and non-linear approximations to a Hugging Face model, then run TrustLLM's six dimensions, perplexity, MMLU, lm-eval tasks and custom evaluations from one config file. See [compression and defense experiments](guides/quantization.md).
+- Quantization: RTN, SmoothQuant, OmniQuant learnable weight clipping, LLM.int8/NF4/FP4 (bitsandbytes), GPTQ and AWQ (GPTQModel) and pre-quantized checkpoints. Approximations: polynomial activations, weight and activation sparsity. Defenses: fine-tuning and continuous adversarial training.
+- `trustllm.generate` accepts `adapter=` (any object with `generate` and `describe`) and `batch_size=` for adapters with `generate_batch`. Existing calls are unchanged.
+- TrustLLM scoring in the helper runs in a per-run working directory. The jailbreak scorer reloads `saved_evaluations/hf_eval_progress.json` relative to the current directory, so consecutive runs from one folder could otherwise reuse an earlier model's classifications.
+
 ## Documentation update · October 2026
 
 - Reorganized installation, backend selection, scoring and original API references.
